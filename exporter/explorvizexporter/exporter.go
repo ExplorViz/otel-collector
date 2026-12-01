@@ -23,10 +23,11 @@ type explorVizExporter struct {
 	logger *zap.Logger
 	client *kgo.Client
 	config Config
+	sent   *sentEntities
 }
 
 func newExplorVizExporter(cfg *Config, log *zap.Logger) explorVizExporter {
-	return explorVizExporter{logger: log, config: *cfg}
+	return explorVizExporter{logger: log, config: *cfg, sent: newSentEntities(cfg.ResendInterval)}
 }
 
 func (e *explorVizExporter) start(ctx context.Context, host component.Host) error {
@@ -69,15 +70,29 @@ func (e *explorVizExporter) consumeReader(produceCtx context.Context, tr attrib.
 		return fmt.Errorf("failed to convert to protobuf message: %w", err)
 	}
 
-	out, err := proto.Marshal(pb)
+	// Equal entities have to be encoded to equal bytes to be recognized as already sent.
+	out, err := proto.MarshalOptions{Deterministic: true}.Marshal(pb)
 	if err != nil {
 		return fmt.Errorf("failed to encode protobuf: %w", err)
+	}
+
+	// Most telemetry describes an entity that was sent before. The message holds nothing but
+	// the entity, so sending it again would only make the landscape-service repeat its work.
+	message := string(out)
+	if !e.sent.markIfDue(message) {
+		promise(nil, nil)
+		return nil
 	}
 
 	e.client.Produce(produceCtx, &kgo.Record{
 		Key:   []byte(pb.GetLandscapeTokenId()),
 		Value: out,
-	}, promise)
+	}, func(r *kgo.Record, err error) {
+		if err != nil {
+			e.sent.forget(message)
+		}
+		promise(r, err)
+	})
 
 	return nil
 }

@@ -1,6 +1,11 @@
 package explorvizexporter
 
-import "go.opentelemetry.io/collector/component"
+import (
+	"errors"
+	"time"
+
+	"go.opentelemetry.io/collector/component"
+)
 
 type Config struct {
 	// Network endpoint of the Kafka broker to use.
@@ -8,6 +13,11 @@ type Config struct {
 
 	// Kafka topic to produce parsing results into.
 	Topic string `mapstructure:"topic"`
+
+	// Time after which an entity that was already sent is sent again when telemetry describes it.
+	// Within this time, the entity is sent only once, regardless of how much telemetry describes it.
+	// Zero disables this, so that an entity is sent for every span, metric datapoint and log record.
+	ResendInterval time.Duration `mapstructure:"resend_interval"`
 
 	// Metrics-specific configuration options.
 	MetricsCfg MetricsConfig `mapstructure:"metrics"`
@@ -33,3 +43,10 @@ type LogsConfig struct {
 }
 
 var _ component.Config = (*Config)(nil)
+
+func (c *Config) Validate() error {
+	if c.ResendInterval < 0 {
+		return errors.New("resend_interval must not be negative")
+	}
+	return nil
+}

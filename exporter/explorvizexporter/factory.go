@@ -2,6 +2,7 @@ package explorvizexporter
 
 import (
 	"context"
+	"time"
 
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/consumer"
@@ -23,10 +24,11 @@ func NewFactory() exporter.Factory {
 
 func createDefaultConfig() component.Config {
 	return &Config{
-		Broker:     "localhost:9091",
-		Topic:      "telemetry.entities",
-		MetricsCfg: MetricsConfig{ProduceGenericEntities: true},
-		LogsCfg:    LogsConfig{ProduceGenericEntities: true},
+		Broker:         "localhost:9091",
+		Topic:          "telemetry.entities",
+		ResendInterval: time.Minute,
+		MetricsCfg:     MetricsConfig{ProduceGenericEntities: true},
+		LogsCfg:        LogsConfig{ProduceGenericEntities: true},
 	}
 }
 
