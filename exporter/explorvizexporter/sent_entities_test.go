@@ -53,8 +53,10 @@ func TestSentEntitiesForgetMakesMessageDue(t *testing.T) {
 func TestSentEntitiesDisabledWithoutInterval(t *testing.T) {
 	s, _ := newTestSentEntities(0)
 
-	if !s.markIfDue("a") || !s.markIfDue("a") {
-		t.Fatal("every message must be sent if no interval is set")
+	for i := 0; i < 2; i++ {
+		if !s.markIfDue("a") {
+			t.Fatal("every message must be sent if no interval is set")
+		}
 	}
 }
 
