@@ -1,13 +1,25 @@
 FROM alpine:3.24 AS certs
 RUN apk --update add ca-certificates
 
-FROM golang:1.27 AS build-stage
+# The build stage always runs on the native platform of the build host and
+# cross-compiles for the target platform. This avoids (very slow) QEMU
+# emulation of the Go compiler in multi-arch builds.
+FROM --platform=$BUILDPLATFORM golang:1.27 AS build-stage
 WORKDIR /build
+
+# Independent of the source code, therefore cached until the version changes
+RUN --mount=type=cache,target=/root/.cache/go-build GO111MODULE=on go install go.opentelemetry.io/collector/cmd/builder@v0.155.0
+
+# Dependencies are only downloaded again if go.mod or go.sum change
+COPY go.mod go.sum ./
+RUN go mod download
 
 COPY . .
 
-RUN --mount=type=cache,target=/root/.cache/go-build GO111MODULE=on go install go.opentelemetry.io/collector/cmd/builder@v0.155.0
-RUN --mount=type=cache,target=/root/.cache/go-build builder --config builder-config.yaml
+ARG TARGETOS
+ARG TARGETARCH
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 builder --config builder-config.yaml
 
 FROM gcr.io/distroless/base:latest
 

@@ -1,0 +1,22 @@
+# Files that are not needed to build the collector. Excluding them keeps the
+# build context small and prevents unrelated changes (e.g. to the README or CI
+# configuration) from invalidating the cached compile layer.
+.git
+.github
+.gitlab-ci.yml
+.gitignore
+.dockerignore
+.editorconfig
+.golangci.yml
+.idea
+.vscode
+.DS_Store
+Dockerfile
+LICENSE
+/README.md
+githooks
+resources
+test
+
+# Locally generated collector sources and binary (recreated by the builder)
+cmd/explorviz-otelcol
