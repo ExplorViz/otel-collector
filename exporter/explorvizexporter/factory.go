@@ -39,7 +39,7 @@ func createTraceExporter(
 ) (exporter.Traces, error) {
 	c := cfg.(*Config)
 
-	exp := newExplorVizExporter(c, set.Logger)
+	exp := newExplorVizExporter(c, set.TracerProvider, set.Logger)
 
 	return exporterhelper.NewTraces(
 		ctx,
@@ -59,7 +59,7 @@ func createMetricsExporter(
 ) (exporter.Metrics, error) {
 	c := cfg.(*Config)
 
-	exp := newExplorVizExporter(c, set.Logger)
+	exp := newExplorVizExporter(c, set.TracerProvider, set.Logger)
 
 	return exporterhelper.NewMetrics(
 		ctx,
@@ -79,7 +79,7 @@ func createLogExporter(
 ) (exporter.Logs, error) {
 	c := cfg.(*Config)
 
-	exp := newExplorVizExporter(c, set.Logger)
+	exp := newExplorVizExporter(c, set.TracerProvider, set.Logger)
 
 	return exporterhelper.NewLogs(
 		ctx,

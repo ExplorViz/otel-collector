@@ -37,7 +37,11 @@ func createTracesProcessor(
 		return nil, err
 	}
 
-	proc := newParsingProcessor(c, set.Logger)
+	proc := newParsingProcessor(
+		c,
+		set.TracerProvider.Tracer("github.com/ExplorViz/otel-collector/processor/explorvizparsingprocessor"),
+		set.Logger,
+	)
 
 	return processorhelper.NewTraces(
 		ctx,
@@ -61,7 +65,11 @@ func createMetricsProcessor(
 		return nil, err
 	}
 
-	proc := newParsingProcessor(c, set.Logger)
+	proc := newParsingProcessor(
+		c,
+		set.TracerProvider.Tracer("github.com/ExplorViz/otel-collector/explorvizparsingprocessor"),
+		set.Logger,
+	)
 
 	return processorhelper.NewMetrics(
 		ctx,
@@ -85,7 +93,11 @@ func createLogsProcessor(
 		return nil, err
 	}
 
-	proc := newParsingProcessor(c, set.Logger)
+	proc := newParsingProcessor(
+		c,
+		set.TracerProvider.Tracer("github.com/ExplorViz/otel-collector/explorvizparsingprocessor"),
+		set.Logger,
+	)
 
 	return processorhelper.NewLogs(
 		ctx,

@@ -12,6 +12,8 @@ import (
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/ptrace"
+	semconv "go.opentelemetry.io/otel/semconv/v1.37.0"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
 	"github.com/cespare/xxhash/v2"
@@ -26,12 +28,14 @@ type tokenValidatorExtension interface {
 }
 
 type parsingProcessor struct {
+	tracer         trace.Tracer
 	logger         *zap.Logger
 	tokenValidator token.Validator
 }
 
-func newParsingProcessor(cfg *Config, log *zap.Logger) parsingProcessor {
+func newParsingProcessor(cfg *Config, tracer trace.Tracer, log *zap.Logger) parsingProcessor {
 	p := parsingProcessor{
+		tracer: tracer,
 		logger: log,
 	}
 	if !cfg.ValidateTokens {
@@ -79,6 +83,13 @@ func (p *parsingProcessor) processReader(tr attrib.TelemetryReader) error {
 }
 
 func (p *parsingProcessor) processTraces(ctx context.Context, td ptrace.Traces) (ptrace.Traces, error) {
+	_, span := p.tracer.Start(ctx, "parsingProcessor.processTraces")
+	span.SetAttributes(
+		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizparsingprocessor/processor.go"),
+		semconv.CodeFunctionName("processTraces"),
+	)
+	defer span.End()
+
 	for i := 0; i < td.ResourceSpans().Len(); i++ {
 		rs := td.ResourceSpans().At(i)
 		for j := 0; j < rs.ScopeSpans().Len(); j++ {
@@ -107,6 +118,13 @@ func (p *parsingProcessor) processTraces(ctx context.Context, td ptrace.Traces) 
 }
 
 func (p *parsingProcessor) processMetrics(ctx context.Context, md pmetric.Metrics) (pmetric.Metrics, error) {
+	_, span := p.tracer.Start(ctx, "parsingProcessor.processMetrics")
+	span.SetAttributes(
+		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizparsingprocessor/processor.go"),
+		semconv.CodeFunctionName("processMetrics"),
+	)
+	defer span.End()
+
 	for i := 0; i < md.ResourceMetrics().Len(); i++ {
 		rm := md.ResourceMetrics().At(i)
 		res := rm.Resource()
@@ -171,6 +189,13 @@ func (p *parsingProcessor) processMetrics(ctx context.Context, md pmetric.Metric
 }
 
 func (p *parsingProcessor) processLogs(ctx context.Context, ld plog.Logs) (plog.Logs, error) {
+	_, span := p.tracer.Start(ctx, "parsingProcessor.processLogs")
+	span.SetAttributes(
+		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizparsingprocessor/processor.go"),
+		semconv.CodeFunctionName("processLogs"),
+	)
+	defer span.End()
+
 	for i := 0; i < ld.ResourceLogs().Len(); i++ {
 		rl := ld.ResourceLogs().At(i)
 		for j := 0; j < rl.ScopeLogs().Len(); j++ {

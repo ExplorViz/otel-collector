@@ -6,11 +6,15 @@ import (
 	"sync"
 
 	"github.com/twmb/franz-go/pkg/kgo"
+	"github.com/twmb/franz-go/plugin/kotel"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/ptrace"
+	"go.opentelemetry.io/otel/propagation"
+	semconv "go.opentelemetry.io/otel/semconv/v1.37.0"
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 
@@ -20,20 +24,38 @@ import (
 )
 
 type explorVizExporter struct {
-	logger *zap.Logger
-	client *kgo.Client
-	config Config
-	sent   *sentEntities
+	tracer         trace.Tracer
+	tracerProvider trace.TracerProvider
+	logger         *zap.Logger
+	client         *kgo.Client
+	config         Config
+	sent           *sentEntities
 }
 
-func newExplorVizExporter(cfg *Config, log *zap.Logger) explorVizExporter {
-	return explorVizExporter{logger: log, config: *cfg, sent: newSentEntities(cfg.ResendInterval)}
+func newExplorVizExporter(cfg *Config, tracerProvider trace.TracerProvider, log *zap.Logger) explorVizExporter {
+	return explorVizExporter{
+		tracer:         tracerProvider.Tracer("github.com/ExplorViz/otel-collector/exporter/explorvizexporter"),
+		tracerProvider: tracerProvider,
+		logger:         log,
+		config:         *cfg,
+		sent:           newSentEntities(cfg.ResendInterval),
+	}
 }
 
 func (e *explorVizExporter) start(ctx context.Context, host component.Host) error {
+	tracer := kotel.NewTracer(
+		kotel.TracerProvider(e.tracerProvider),
+		kotel.TracerPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{})),
+	)
+
+	kotelService := kotel.NewKotel(
+		kotel.WithTracer(tracer),
+	)
+
 	cl, err := kgo.NewClient(
 		kgo.SeedBrokers(e.config.Broker),
 		kgo.DefaultProduceTopic(e.config.Topic),
+		kgo.WithHooks(kotelService.Hooks()...),
 	)
 	if err != nil {
 		return fmt.Errorf("unable to initialize kgo client: %v", err)
@@ -98,6 +120,13 @@ func (e *explorVizExporter) consumeReader(produceCtx context.Context, tr attrib.
 }
 
 func (e *explorVizExporter) consumeTraces(ctx context.Context, td ptrace.Traces) error {
+	ctx, span := e.tracer.Start(ctx, "explorvizexporter.consumeTraces")
+	span.SetAttributes(
+		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizexporter/exporter.go"),
+		semconv.CodeFunctionName("explorvizexporter.consumeTraces"),
+	)
+	defer span.End()
+
 	var (
 		wg       sync.WaitGroup
 		once     sync.Once
@@ -156,6 +185,13 @@ loop:
 }
 
 func (e *explorVizExporter) consumeMetrics(ctx context.Context, md pmetric.Metrics) error {
+	ctx, span := e.tracer.Start(ctx, "explorvizexporter.consumeMetrics")
+	span.SetAttributes(
+		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizexporter/exporter.go"),
+		semconv.CodeFunctionName("explorvizexporter.consumeMetrics"),
+	)
+	defer span.End()
+
 	var (
 		wg       sync.WaitGroup
 		once     sync.Once
@@ -256,6 +292,13 @@ loop:
 }
 
 func (e *explorVizExporter) consumeLogs(ctx context.Context, ld plog.Logs) error {
+	ctx, span := e.tracer.Start(ctx, "explorvizexporter.consumeLogs")
+	span.SetAttributes(
+		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizexporter/exporter.go"),
+		semconv.CodeFunctionName("explorvizexporter.consumeLogs"),
+	)
+	defer span.End()
+
 	var (
 		wg       sync.WaitGroup
 		once     sync.Once
