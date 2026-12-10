@@ -17,6 +17,11 @@ processors:
       - key: explorviz.token.secret
         value: "mytokensecret"
         action: insert
+  transform/add_missing_scope_from_attr:
+    error_mode: ignore
+    trace_statements:
+      - set(scope.name, resource.attributes["otel.scope.name"])
+        where scope.name == "" and resource.attributes["otel.scope.name"] != nil
 
 exporters:
   explorviz:
@@ -47,6 +52,7 @@ service:
         - otlp
       processors:
         - attributes/add_default_landscape_token
+        - transform/add_missing_scope_from_attr
         - explorviz_entity
       exporters:
         - explorviz
@@ -58,6 +64,7 @@ service:
         - otlp
       processors:
         - attributes/add_default_landscape_token
+        - transform/add_missing_scope_from_attr
         - explorviz_entity
       exporters:
         - explorviz
@@ -69,6 +76,7 @@ service:
         - otlp
       processors:
         - attributes/add_default_landscape_token
+        - transform/add_missing_scope_from_attr
         - explorviz_entity
       exporters:
         - explorviz
