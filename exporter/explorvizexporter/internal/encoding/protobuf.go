@@ -5,12 +5,12 @@ import (
 	"fmt"
 
 	"github.com/ExplorViz/otel-collector/common/attrib"
+	"github.com/ExplorViz/otel-collector/common/entity"
 	"github.com/ExplorViz/otel-collector/common/genproto/telemetrypb"
-	"github.com/ExplorViz/otel-collector/common/parsing"
 )
 
-func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.TelemetryEntity, error) {
-	if entity == nil {
+func ToProtobuf(tr attrib.TelemetryReader, ent entity.Entity) (*telemetrypb.TelemetryEntity, error) {
+	if ent == nil {
 		return &telemetrypb.TelemetryEntity{}, errors.New("protobuf conversion: encountered nil entity")
 	}
 
@@ -26,8 +26,8 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 		GitCommitHash: strOrNil(tr.GitCommitHash()),
 	}
 
-	switch e := entity.(type) {
-	case parsing.CodeEntity:
+	switch e := ent.(type) {
+	case entity.CodeEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_CodeDescriptor{
 			CodeDescriptor: &telemetrypb.CodeDescriptor{
 				ApplicationName: e.ApplicationName,
@@ -42,7 +42,7 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 				Language:  strOrNil(e.Language),
 			},
 		}
-	case parsing.DatabaseEntity:
+	case entity.DatabaseEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_DatabaseDescriptor{
 			DatabaseDescriptor: &telemetrypb.DatabaseDescriptor{
 				SystemName:   e.SystemName,
@@ -51,7 +51,7 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 				TableName:    strOrNil(e.TableName),
 			},
 		}
-	case parsing.RPCServerEntity:
+	case entity.RPCServerEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_RpcServerDescriptor{
 			RpcServerDescriptor: &telemetrypb.RpcServerDescriptor{
 				ApplicationName:     e.ApplicationName,
@@ -62,7 +62,7 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 				SystemName:          strOrNil(e.SystemName),
 			},
 		}
-	case parsing.RPCClientEntity:
+	case entity.RPCClientEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_RpcClientDescriptor{
 			RpcClientDescriptor: &telemetrypb.RpcClientDescriptor{
 				ApplicationName: e.ApplicationName,
@@ -70,7 +70,7 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 				SystemName:      strOrNil(e.SystemName),
 			},
 		}
-	case parsing.HTTPServerEntity:
+	case entity.HTTPServerEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_HttpServerDescriptor{
 			HttpServerDescriptor: &telemetrypb.HttpServerDescriptor{
 				ApplicationName: e.ServiceName,
@@ -79,14 +79,14 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 				Method:          e.Method,
 			},
 		}
-	case parsing.HTTPClientEntity:
+	case entity.HTTPClientEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_HttpClientDescriptor{
 			HttpClientDescriptor: &telemetrypb.HttpClientDescriptor{
 				ApplicationName: e.ServiceName,
 				TelemetryKey:    telemetryKey,
 			},
 		}
-	case parsing.MessagingEntity:
+	case entity.MessagingEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_MessagingDescriptor{
 			MessagingDescriptor: &telemetrypb.MessagingDescriptor{
 				SystemName:      e.SystemName,
@@ -94,7 +94,7 @@ func ToProtobuf(tr attrib.TelemetryReader, entity parsing.Entity) (*telemetrypb.
 				TelemetryKey:    telemetryKey,
 			},
 		}
-	case parsing.GenericEntity:
+	case entity.GenericEntity:
 		te.EntityDescriptor = &telemetrypb.TelemetryEntity_GenericEntityDescriptor{
 			GenericEntityDescriptor: &telemetrypb.GenericEntityDescriptor{
 				ServiceName:  e.ServiceName,

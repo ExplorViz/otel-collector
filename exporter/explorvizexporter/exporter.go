@@ -19,7 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ExplorViz/otel-collector/common/attrib"
-	"github.com/ExplorViz/otel-collector/common/parsing"
+	"github.com/ExplorViz/otel-collector/common/entity"
 	"github.com/ExplorViz/otel-collector/exporter/explorvizexporter/internal/encoding"
 )
 
@@ -42,9 +42,9 @@ func newExplorVizExporter(cfg *Config, tracerProvider trace.TracerProvider, log 
 	}
 }
 
-func (e *explorVizExporter) start(ctx context.Context, host component.Host) error {
+func (exp *explorVizExporter) start(ctx context.Context, host component.Host) error {
 	tracer := kotel.NewTracer(
-		kotel.TracerProvider(e.tracerProvider),
+		kotel.TracerProvider(exp.tracerProvider),
 		kotel.TracerPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{})),
 	)
 
@@ -53,41 +53,41 @@ func (e *explorVizExporter) start(ctx context.Context, host component.Host) erro
 	)
 
 	cl, err := kgo.NewClient(
-		kgo.SeedBrokers(e.config.Broker),
-		kgo.DefaultProduceTopic(e.config.Topic),
+		kgo.SeedBrokers(exp.config.Broker),
+		kgo.DefaultProduceTopic(exp.config.Topic),
 		kgo.WithHooks(kotelService.Hooks()...),
 	)
 	if err != nil {
 		return fmt.Errorf("unable to initialize kgo client: %v", err)
 	}
-	e.client = cl
+	exp.client = cl
 
 	return nil
 }
 
-func (e *explorVizExporter) shutdown(ctx context.Context) error {
-	if e.client != nil {
-		e.client.Close()
+func (exp *explorVizExporter) shutdown(ctx context.Context) error {
+	if exp.client != nil {
+		exp.client.Close()
 	}
 	return nil
 }
 
-func (e *explorVizExporter) consumeReader(produceCtx context.Context, tr attrib.TelemetryReader, promise func(r *kgo.Record, err error)) error {
-	entity, err := parsing.FromAttributes(*tr.Attrs)
+func (exp *explorVizExporter) consumeReader(produceCtx context.Context, tr attrib.TelemetryReader, promise func(r *kgo.Record, err error)) error {
+	ent, err := entity.FromAttributes(*tr.Attrs)
 	if err != nil {
 		return fmt.Errorf("failed to reconstruct entity from descriptor map: %w", err)
 	}
 
-	if _, ok := entity.(parsing.GenericEntity); ok {
-		if tr.Metric != nil && !e.config.MetricsCfg.ProduceGenericEntities {
+	if _, ok := ent.(entity.GenericEntity); ok {
+		if tr.Metric != nil && !exp.config.MetricsCfg.ProduceGenericEntities {
 			return fmt.Errorf("producing generic entities is disabled for metrics")
 		}
-		if tr.Log != nil && !e.config.LogsCfg.ProduceGenericEntities {
+		if tr.Log != nil && !exp.config.LogsCfg.ProduceGenericEntities {
 			return fmt.Errorf("producing generic entities is disabled for logs")
 		}
 	}
 
-	pb, err := encoding.ToProtobuf(tr, entity)
+	pb, err := encoding.ToProtobuf(tr, ent)
 	if err != nil {
 		return fmt.Errorf("failed to convert to protobuf message: %w", err)
 	}
@@ -101,17 +101,17 @@ func (e *explorVizExporter) consumeReader(produceCtx context.Context, tr attrib.
 	// Most telemetry describes an entity that was sent before. The message holds nothing but
 	// the entity, so sending it again would only make the landscape-service repeat its work.
 	message := string(out)
-	if !e.sent.markIfDue(message) {
+	if !exp.sent.markIfDue(message) {
 		promise(nil, nil)
 		return nil
 	}
 
-	e.client.Produce(produceCtx, &kgo.Record{
+	exp.client.Produce(produceCtx, &kgo.Record{
 		Key:   []byte(pb.GetLandscapeTokenId()),
 		Value: out,
 	}, func(r *kgo.Record, err error) {
 		if err != nil {
-			e.sent.forget(message)
+			exp.sent.forget(message)
 		}
 		promise(r, err)
 	})
@@ -119,8 +119,8 @@ func (e *explorVizExporter) consumeReader(produceCtx context.Context, tr attrib.
 	return nil
 }
 
-func (e *explorVizExporter) consumeTraces(ctx context.Context, td ptrace.Traces) error {
-	ctx, span := e.tracer.Start(ctx, "explorvizexporter.consumeTraces")
+func (exp *explorVizExporter) consumeTraces(ctx context.Context, td ptrace.Traces) error {
+	ctx, span := exp.tracer.Start(ctx, "explorvizexporter.consumeTraces")
 	span.SetAttributes(
 		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizexporter/exporter.go"),
 		semconv.CodeFunctionName("explorvizexporter.consumeTraces"),
@@ -171,8 +171,8 @@ loop:
 				}
 
 				wg.Add(1)
-				if err := e.consumeReader(produceCtx, tr, promise); err != nil {
-					e.logger.Warn("skipping entity export for span", zap.Error(err))
+				if err := exp.consumeReader(produceCtx, tr, promise); err != nil {
+					exp.logger.Warn("skipping entity export for span", zap.Error(err))
 					wg.Done()
 					continue
 				}
@@ -184,8 +184,8 @@ loop:
 	return firstErr
 }
 
-func (e *explorVizExporter) consumeMetrics(ctx context.Context, md pmetric.Metrics) error {
-	ctx, span := e.tracer.Start(ctx, "explorvizexporter.consumeMetrics")
+func (exp *explorVizExporter) consumeMetrics(ctx context.Context, md pmetric.Metrics) error {
+	ctx, span := exp.tracer.Start(ctx, "explorvizexporter.consumeMetrics")
 	span.SetAttributes(
 		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizexporter/exporter.go"),
 		semconv.CodeFunctionName("explorvizexporter.consumeMetrics"),
@@ -242,8 +242,8 @@ loop:
 						dp := m.Gauge().DataPoints().At(l)
 						tr := getReader(dp.Attributes())
 						wg.Add(1)
-						if err := e.consumeReader(produceCtx, tr, promise); err != nil {
-							e.logger.Warn("skipping entity export for gauge datapoint", zap.Error(err))
+						if err := exp.consumeReader(produceCtx, tr, promise); err != nil {
+							exp.logger.Warn("skipping entity export for gauge datapoint", zap.Error(err))
 							wg.Done()
 							continue
 						}
@@ -254,8 +254,8 @@ loop:
 						dp := m.Sum().DataPoints().At(l)
 						tr := getReader(dp.Attributes())
 						wg.Add(1)
-						if err := e.consumeReader(produceCtx, tr, promise); err != nil {
-							e.logger.Warn("skipping entity export for sum datapoint", zap.Error(err))
+						if err := exp.consumeReader(produceCtx, tr, promise); err != nil {
+							exp.logger.Warn("skipping entity export for sum datapoint", zap.Error(err))
 							wg.Done()
 							continue
 						}
@@ -265,8 +265,8 @@ loop:
 						dp := m.Histogram().DataPoints().At(l)
 						tr := getReader(dp.Attributes())
 						wg.Add(1)
-						if err := e.consumeReader(produceCtx, tr, promise); err != nil {
-							e.logger.Warn("skipping entity export for histogram datapoint", zap.Error(err))
+						if err := exp.consumeReader(produceCtx, tr, promise); err != nil {
+							exp.logger.Warn("skipping entity export for histogram datapoint", zap.Error(err))
 							wg.Done()
 							continue
 						}
@@ -276,8 +276,8 @@ loop:
 						dp := m.ExponentialHistogram().DataPoints().At(l)
 						tr := getReader(dp.Attributes())
 						wg.Add(1)
-						if err := e.consumeReader(produceCtx, tr, promise); err != nil {
-							e.logger.Warn("skipping entity export for exponential histogram datapoint", zap.Error(err))
+						if err := exp.consumeReader(produceCtx, tr, promise); err != nil {
+							exp.logger.Warn("skipping entity export for exponential histogram datapoint", zap.Error(err))
 							wg.Done()
 							continue
 						}
@@ -291,8 +291,8 @@ loop:
 	return firstErr
 }
 
-func (e *explorVizExporter) consumeLogs(ctx context.Context, ld plog.Logs) error {
-	ctx, span := e.tracer.Start(ctx, "explorvizexporter.consumeLogs")
+func (exp *explorVizExporter) consumeLogs(ctx context.Context, ld plog.Logs) error {
+	ctx, span := exp.tracer.Start(ctx, "explorvizexporter.consumeLogs")
 	span.SetAttributes(
 		semconv.CodeFilePath("github.com/ExplorViz/otel-collector/explorvizexporter/exporter.go"),
 		semconv.CodeFunctionName("explorvizexporter.consumeLogs"),
@@ -343,8 +343,8 @@ loop:
 				}
 
 				wg.Add(1)
-				if err := e.consumeReader(produceCtx, tr, promise); err != nil {
-					e.logger.Warn("skipping entity export for log", zap.Error(err))
+				if err := exp.consumeReader(produceCtx, tr, promise); err != nil {
+					exp.logger.Warn("skipping entity export for log", zap.Error(err))
 					wg.Done()
 					continue
 				}

@@ -10,9 +10,9 @@ For an overview of the Collector's architecture as well as development instructi
 
 Our custom collector makes use of existing components for the OTel Collector (OTLP receiver, ClickHouse exporter) as well as three custom components:
 
-- [ExplorViz Parsing Processor](./processor/explorvizparsingprocessor/README.md)
+- [ExplorViz Entity Processor](./processor/entityprocessor/README.md)
 - [ExplorViz Exporter](./exporter/explorvizexporter/README.md)
-- [Landscape Token Validatior Extension](./extension/explorviztokenvalidator/README.md)
+- [ExplorViz Token Validatior Extension](./extension/tokenvalidator/README.md)
 
 ## Development instructions
 

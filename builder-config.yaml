@@ -16,7 +16,7 @@ processors:
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.155.0
   - gomod: github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v0.155.0
   - gomod: github.com/ExplorViz/otel-collector v0.0.0
-    import: github.com/ExplorViz/otel-collector/processor/explorvizparsingprocessor
+    import: github.com/ExplorViz/otel-collector/processor/entityprocessor
     path: .
 
 receivers:
@@ -31,5 +31,5 @@ providers:
 
 extensions:
   - gomod: github.com/ExplorViz/otel-collector v0.0.0
-    import: github.com/ExplorViz/otel-collector/extension/explorviztokenvalidator
+    import: github.com/ExplorViz/otel-collector/extension/tokenvalidator
     path: .
